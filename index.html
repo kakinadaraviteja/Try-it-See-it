@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Try It On — Jewelry Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root{
+    --ivory:#FBF3EA;
+    --blush:#F1DCCF;
+    --gold:#C9A15E;
+    --gold-deep:#9C7A3F;
+    --wine:#6E2A3B;
+    --espresso:#2B2119;
+    --line: rgba(43,33,25,0.14);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background: var(--ivory);
+    font-family:'Manrope', sans-serif;
+    color: var(--espresso);
+    padding: 28px 16px 60px;
+  }
+  .wrap{ max-width: 1040px; margin: 0 auto; }
+  header{ text-align:center; margin-bottom: 28px; }
+  .eyebrow{
+    font-size:11px; letter-spacing:.18em; text-transform:uppercase;
+    color: var(--gold-deep); font-weight:700; margin-bottom:8px;
+  }
+  h1{
+    font-family:'Cormorant Garamond', serif;
+    font-weight:600; font-size: 40px; margin: 0 0 6px;
+    letter-spacing: .01em;
+  }
+  h1 em{ font-style: italic; color: var(--wine); }
+  .sub{ font-size:14px; color:#6b5c4d; max-width:460px; margin:0 auto; line-height:1.5;}
+
+  .layout{
+    display:grid; grid-template-columns: 1.15fr 0.85fr; gap: 28px;
+  }
+  @media (max-width: 820px){ .layout{ grid-template-columns: 1fr; } }
+
+  /* ---- Mirror stage ---- */
+  .mirror-outer{
+    position:relative;
+    background: linear-gradient(180deg, #fffdf9, var(--blush));
+    border-radius: 18px;
+    padding: 22px;
+    box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 18px 40px -22px rgba(43,33,25,.35);
+  }
+  .mirror-frame{
+    position:relative;
+    border-radius: 12px;
+    border: 1.5px solid var(--gold);
+    box-shadow: 0 0 0 6px var(--ivory), 0 0 0 7px var(--line);
+    overflow:hidden;
+    aspect-ratio: 3/4;
+    background: #fff;
+  }
+  .corner{ position:absolute; width:34px; height:34px; opacity:.8; z-index:5; pointer-events:none;}
+  .corner svg{ width:100%; height:100%; stroke:var(--gold); }
+  .tl{ top:6px; left:6px; }
+  .tr{ top:6px; right:6px; transform: scaleX(-1); }
+  .bl{ bottom:6px; left:6px; transform: scaleY(-1); }
+  .br{ bottom:6px; right:6px; transform: scale(-1,-1); }
+
+  .stage{
+    position:absolute; inset:0;
+    background-size: cover; background-position:center;
+    display:flex; align-items:center; justify-content:center;
+    user-select:none; touch-action:none;
+  }
+  .stage.empty{ cursor:pointer; }
+  .upload-hint{
+    text-align:center; color:#9a8b7a; font-size:13px; line-height:1.6;
+    pointer-events:none;
+  }
+  .upload-hint .ico{ font-size:26px; display:block; margin-bottom:6px; }
+
+  input[type=file]{ display:none; }
+  .reupload{
+    position:absolute; bottom:10px; left:50%; transform:translateX(-50%);
+    background: rgba(43,33,25,.72); color:#fff; border:none; border-radius:20px;
+    font-size:12px; padding:6px 14px; cursor:pointer; z-index:6; font-family:'Manrope';
+    letter-spacing:.02em;
+  }
+
+  .jewel{
+    position:absolute; width:64px; height:64px;
+    display:flex; align-items:center; justify-content:center;
+    cursor:grab; touch-action:none; z-index:3;
+    filter: drop-shadow(0 3px 5px rgba(0,0,0,.35));
+  }
+  .jewel.selected{ outline: 1.5px dashed var(--wine); outline-offset:6px; border-radius:50%; }
+  .jewel svg{ width:100%; height:100%; overflow:visible; }
+  .jewel .del{
+    position:absolute; top:-10px; right:-10px; width:20px; height:20px;
+    background: var(--wine); color:#fff; border-radius:50%; font-size:12px;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+    line-height:1; z-index:4;
+  }
+  .jewel:not(.selected) .del{ display:none; }
+
+  .sparkle{ position:absolute; pointer-events:none; font-size:14px; animation: pop .6s ease-out forwards; z-index:6;}
+  @keyframes pop{ 0%{ opacity:1; transform: translate(-50%,-50%) scale(.4);} 100%{ opacity:0; transform: translate(-50%,-120%) scale(1.1);} }
+
+  /* ---- Side panel ---- */
+  .panel{ display:flex; flex-direction:column; gap:18px; }
+  .card{
+    background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px 18px;
+  }
+  .card h2{
+    font-family:'Cormorant Garamond', serif; font-weight:600; font-size:19px; margin:0 0 3px;
+  }
+  .card .hint{ font-size:12px; color:#8c7c6b; margin:0 0 12px; }
+
+  .collection{ display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
+  .item-btn{
+    background: var(--ivory); border:1px solid var(--line); border-radius:10px;
+    padding:8px 4px 6px; cursor:pointer; text-align:center; transition: border-color .15s, transform .1s;
+  }
+  .item-btn:hover{ border-color: var(--gold); transform: translateY(-1px); }
+  .item-btn svg{ width:34px; height:34px; }
+  .item-btn span{ display:block; font-size:9.5px; margin-top:4px; color:#6b5c4d; letter-spacing:.02em; }
+
+  .adjust-row{ display:flex; align-items:center; gap:10px; margin-bottom:10px; font-size:12px; color:#6b5c4d; }
+  .adjust-row label{ width:52px; flex-shrink:0; }
+  .adjust-row input[type=range]{ flex:1; accent-color: var(--wine); }
+  .no-selection{ font-size:12px; color:#a89a89; font-style:italic; }
+
+  .btn-primary{
+    width:100%; padding:11px; border:none; border-radius:10px; cursor:pointer;
+    background: linear-gradient(180deg, var(--wine), #591f2d); color:#fff;
+    font-family:'Manrope'; font-weight:700; font-size:13px; letter-spacing:.03em;
+  }
+  .btn-primary:disabled{ opacity:.4; cursor:not-allowed; }
+  .btn-ghost{
+    width:100%; padding:9px; border:1px solid var(--line); border-radius:10px; cursor:pointer;
+    background:#fff; color:#6b5c4d; font-family:'Manrope'; font-size:12px; margin-top:8px;
+  }
+  #typeChooser{ display:none; }
+  #typeChooser.show{ display:flex; }
+  footer{ text-align:center; font-size:11px; color:#a89a89; margin-top:30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Try It On</div>
+    <h1>See it, before you <em>wear it</em></h1>
+    <p class="sub">Upload a photo, pick a piece from the collection, and drag it into place. A quick preview so customers know exactly how it'll look.</p>
+  </header>
+
+  <div class="layout">
+    <div class="mirror-outer">
+      <div class="mirror-frame" id="mirrorFrame">
+        <div class="corner tl"><svg viewBox="0 0 34 34" fill="none" stroke-width="1.5"><path d="M2 32 V10 Q2 2 10 2 H32"/></svg></div>
+        <div class="corner tr"><svg viewBox="0 0 34 34" fill="none" stroke-width="1.5"><path d="M2 32 V10 Q2 2 10 2 H32"/></svg></div>
+        <div class="corner bl"><svg viewBox="0 0 34 34" fill="none" stroke-width="1.5"><path d="M2 32 V10 Q2 2 10 2 H32"/></svg></div>
+        <div class="corner br"><svg viewBox="0 0 34 34" fill="none" stroke-width="1.5"><path d="M2 32 V10 Q2 2 10 2 H32"/></svg></div>
+        <div class="stage empty" id="stage">
+          <div class="upload-hint" id="uploadHint">
+            <span class="ico">&#128247;</span>
+            Tap to upload a photo
+          </div>
+        </div>
+        <button class="reupload" id="reuploadBtn" style="display:none;">Change photo</button>
+      </div>
+      <input type="file" id="fileInput" accept="image/*">
+    </div>
+
+    <div class="panel">
+      <div class="card">
+        <h2>Collection</h2>
+        <p class="hint">Demo pieces — swap in akka's real product photos later.</p>
+        <div class="collection" id="collection"></div>
+        <input type="file" id="customFile" accept="image/*" style="display:none;">
+        <button class="btn-ghost" id="customUploadBtn">+ Upload your own piece</button>
+        <div id="typeChooser" style="gap:8px; margin-top:8px;">
+          <button class="btn-ghost" data-type="earring" style="margin-top:0; flex:1;">It's an earring</button>
+          <button class="btn-ghost" data-type="necklace" style="margin-top:0; flex:1;">It's a chain</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Adjust</h2>
+        <div id="adjustBody"><p class="no-selection">Tap a piece on the photo to resize or rotate it.</p></div>
+      </div>
+
+      <div class="card">
+        <button class="btn-primary" id="downloadBtn" disabled>Download preview</button>
+        <button class="btn-ghost" id="clearBtn">Clear all pieces</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>Prototype — runs entirely in your browser, nothing is uploaded anywhere.</footer>
+</div>
+
+<script>
+const GOLD = "#C9A15E", WINE="#6E2A3B", DEEPGOLD="#9C7A3F";
+
+// ---- Jewelry SVG library (self-contained, no external images) ----
+const ITEMS = [
+  { id:'stud', label:'Studs', type:'earring',
+    svg:`<svg viewBox="0 0 40 40"><defs><radialGradient id="g1" cx="35%" cy="30%"><stop offset="0%" stop-color="#fff8ea"/><stop offset="55%" stop-color="${GOLD}"/><stop offset="100%" stop-color="${DEEPGOLD}"/></radialGradient></defs><circle cx="20" cy="18" r="10" fill="url(#g1)" stroke="${DEEPGOLD}" stroke-width="1"/><circle cx="16" cy="14" r="2.4" fill="#fff" opacity=".8"/></svg>` },
+  { id:'hoop', label:'Hoops', type:'earring',
+    svg:`<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="13" fill="none" stroke="${GOLD}" stroke-width="4"/><circle cx="20" cy="7" r="2.2" fill="${DEEPGOLD}"/></svg>` },
+  { id:'drop', label:'Drops', type:'earring',
+    svg:`<svg viewBox="0 0 40 46"><circle cx="20" cy="7" r="4" fill="${GOLD}" stroke="${DEEPGOLD}" stroke-width=".7"/><path d="M20 11 L20 18" stroke="${DEEPGOLD}" stroke-width="1.4"/><ellipse cx="20" cy="30" rx="8.5" ry="11" fill="#8C2F45" stroke="${DEEPGOLD}" stroke-width="1"/><ellipse cx="17" cy="25" rx="2.4" ry="3.4" fill="#fff" opacity=".55"/></svg>` },
+  { id:'chandelier', label:'Jhumka', type:'earring',
+    svg:`<svg viewBox="0 0 40 48"><path d="M12 6 Q20 0 28 6 L28 12 Q20 16 12 12 Z" fill="${GOLD}" stroke="${DEEPGOLD}" stroke-width="1"/><path d="M20 16 Q11 22 12 34 Q20 40 28 34 Q29 22 20 16 Z" fill="${DEEPGOLD}" stroke="${GOLD}" stroke-width="1"/><circle cx="12" cy="36" r="1.8" fill="${GOLD}"/><circle cx="20" cy="39" r="1.8" fill="${GOLD}"/><circle cx="28" cy="36" r="1.8" fill="${GOLD}"/></svg>` },
+  { id:'chain-thin', label:'Thin chain', type:'necklace',
+    svg:`<svg viewBox="0 0 160 90"><path d="M10 6 Q80 60 150 6" fill="none" stroke="${GOLD}" stroke-width="2.6"/><circle cx="80" cy="46" r="7" fill="${DEEPGOLD}" stroke="${GOLD}" stroke-width="1"/></svg>` },
+  { id:'chain-layer', label:'Layered', type:'necklace',
+    svg:`<svg viewBox="0 0 160 100"><path d="M8 4 Q80 46 152 4" fill="none" stroke="${GOLD}" stroke-width="2.2"/><path d="M14 4 Q80 66 146 4" fill="none" stroke="${DEEPGOLD}" stroke-width="2.2"/><ellipse cx="80" cy="66" rx="9" ry="11" fill="#8C2F45" stroke="${DEEPGOLD}" stroke-width="1"/></svg>` },
+  { id:'choker', label:'Choker', type:'necklace',
+    svg:`<svg viewBox="0 0 160 60"><path d="M6 10 Q80 40 154 10" fill="none" stroke="${GOLD}" stroke-width="5" stroke-linecap="round"/><circle cx="80" cy="34" r="5" fill="${DEEPGOLD}"/></svg>` },
+  { id:'pendant', label:'Pendant', type:'necklace',
+    svg:`<svg viewBox="0 0 160 100"><path d="M10 6 Q80 54 150 6" fill="none" stroke="${GOLD}" stroke-width="2.4"/><path d="M74 48 L86 48 L92 66 L80 82 L68 66 Z" fill="${GOLD}" stroke="${DEEPGOLD}" stroke-width="1"/></svg>` },
+];
+
+const collectionEl = document.getElementById('collection');
+function addCollectionButton(it){
+  const b = document.createElement('div');
+  b.className='item-btn';
+  const inner = it.img ? `<img src="${it.img}" style="width:34px;height:34px;object-fit:contain;">` : it.svg;
+  b.innerHTML = inner + `<span>${it.label}</span>`;
+  b.onclick = ()=> addItem(it);
+  collectionEl.appendChild(b);
+}
+ITEMS.forEach(addCollectionButton);
+
+const customFile = document.getElementById('customFile');
+const customUploadBtn = document.getElementById('customUploadBtn');
+const typeChooser = document.getElementById('typeChooser');
+let pendingType = null;
+
+customUploadBtn.onclick = ()=>{ typeChooser.classList.toggle('show'); };
+typeChooser.querySelectorAll('button').forEach(b=>{
+  b.onclick = ()=>{ pendingType = b.dataset.type; customFile.click(); };
+});
+customFile.addEventListener('change', ()=>{
+  const f = customFile.files[0];
+  if(!f || !pendingType) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    const it = { id:'custom-'+Date.now(), label:'Yours', type: pendingType, img: reader.result };
+    ITEMS.push(it);
+    addCollectionButton(it);
+    addItem(it);
+    typeChooser.classList.remove('show');
+  };
+  reader.readAsDataURL(f);
+  customFile.value = '';
+});
+
+const stage = document.getElementById('stage');
+const fileInput = document.getElementById('fileInput');
+const uploadHint = document.getElementById('uploadHint');
+const reuploadBtn = document.getElementById('reuploadBtn');
+const downloadBtn = document.getElementById('downloadBtn');
+const clearBtn = document.getElementById('clearBtn');
+const adjustBody = document.getElementById('adjustBody');
+
+let jewels = []; // {el, x%, y%, scale, rot}
+let selected = null;
+let hasPhoto = false;
+
+stage.addEventListener('click', (e)=>{
+  if(!hasPhoto && e.target === stage || e.target===uploadHint) fileInput.click();
+});
+reuploadBtn.onclick = (e)=>{ e.stopPropagation(); fileInput.click(); };
+
+fileInput.addEventListener('change', ()=>{
+  const f = fileInput.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    stage.style.backgroundImage = `url(${reader.result})`;
+    stage.classList.remove('empty');
+    uploadHint.style.display='none';
+    reuploadBtn.style.display='block';
+    hasPhoto = true;
+    downloadBtn.disabled = jewels.length===0;
+  };
+  reader.readAsDataURL(f);
+});
+
+function addItem(it){
+  if(it.type==='earring'){
+    spawn(it, 34, 30);
+    spawn(it, 66, 30);
+  } else {
+    spawn(it, 50, 58, 1.4);
+  }
+  showSparkle();
+}
+
+function spawn(it, xPct, yPct, scale=1){
+  const el = document.createElement('div');
+  el.className='jewel';
+  el.style.left = xPct+'%';
+  el.style.top = yPct+'%';
+  const inner = it.img ? `<img src="${it.img}" style="width:100%;height:100%;object-fit:contain;">` : it.svg;
+  el.innerHTML = inner + `<div class="del">&times;</div>`;
+  stage.appendChild(el);
+  const tip = document.createElement('div');
+  tip.textContent = 'drag to fit';
+  tip.style.cssText='position:absolute;left:50%;top:-20px;transform:translateX(-50%);background:rgba(43,33,25,.78);color:#fff;font-size:10px;padding:2px 7px;border-radius:6px;white-space:nowrap;pointer-events:none;';
+  el.appendChild(tip);
+  setTimeout(()=>tip.remove(), 1600);
+  const jw = { el, x:xPct, y:yPct, scale, rot:0 };
+  applyTransform(jw);
+
+  el.querySelector('.del').onclick = (ev)=>{
+    ev.stopPropagation();
+    el.remove();
+    jewels = jewels.filter(j=>j!==jw);
+    if(selected===jw){ selected=null; renderAdjust(); }
+    downloadBtn.disabled = jewels.length===0;
+  };
+
+  let dragging=false, moved=false, startX, startY, origX, origY;
+  el.addEventListener('pointerdown', (ev)=>{
+    ev.stopPropagation();
+    dragging=true; moved=false;
+    el.setPointerCapture(ev.pointerId);
+    startX=ev.clientX; startY=ev.clientY;
+    origX=jw.x; origY=jw.y;
+    el.style.cursor='grabbing';
+  });
+  el.addEventListener('pointermove', (ev)=>{
+    if(!dragging) return;
+    const rect = stage.getBoundingClientRect();
+    const dx = (ev.clientX-startX)/rect.width*100;
+    const dy = (ev.clientY-startY)/rect.height*100;
+    if(Math.abs(dx)>0.4||Math.abs(dy)>0.4) moved=true;
+    jw.x = Math.min(96, Math.max(4, origX+dx));
+    jw.y = Math.min(96, Math.max(4, origY+dy));
+    applyTransform(jw);
+  });
+  el.addEventListener('pointerup', (ev)=>{
+    dragging=false; el.style.cursor='grab';
+    if(!moved) selectJewel(jw);
+  });
+
+  jewels.push(jw);
+  selectJewel(jw);
+  downloadBtn.disabled = !hasPhoto;
+}
+
+function applyTransform(jw){
+  jw.el.style.left = jw.x+'%';
+  jw.el.style.top = jw.y+'%';
+  jw.el.style.transform = `translate(-50%,-50%) rotate(${jw.rot}deg) scale(${jw.scale})`;
+}
+
+function selectJewel(jw){
+  jewels.forEach(j=>j.el.classList.remove('selected'));
+  jw.el.classList.add('selected');
+  selected = jw;
+  renderAdjust();
+}
+stage.addEventListener('pointerdown', ()=>{ /* clicking empty stage area doesn't deselect to keep it simple */ });
+
+function renderAdjust(){
+  if(!selected){
+    adjustBody.innerHTML = '<p class="no-selection">Tap a piece on the photo to resize or rotate it.</p>';
+    return;
+  }
+  adjustBody.innerHTML = `
+    <div class="adjust-row"><label>Size</label><input type="range" id="rScale" min="0.4" max="2.2" step="0.05" value="${selected.scale}"></div>
+    <div class="adjust-row"><label>Rotate</label><input type="range" id="rRot" min="-60" max="60" step="1" value="${selected.rot}"></div>
+  `;
+  document.getElementById('rScale').oninput = (e)=>{ selected.scale=+e.target.value; applyTransform(selected); };
+  document.getElementById('rRot').oninput = (e)=>{ selected.rot=+e.target.value; applyTransform(selected); };
+}
+
+function showSparkle(){
+  const s = document.createElement('div');
+  s.className='sparkle';
+  s.style.left='50%'; s.style.top='50%';
+  s.textContent='✦';
+  stage.appendChild(s);
+  setTimeout(()=>s.remove(), 650);
+}
+
+clearBtn.onclick = ()=>{
+  jewels.forEach(j=>j.el.remove());
+  jewels=[]; selected=null; renderAdjust();
+  downloadBtn.disabled = true;
+};
+
+downloadBtn.onclick = ()=>{
+  jewels.forEach(j=>j.el.classList.remove('selected'));
+  const frame = document.getElementById('mirrorFrame');
+  reuploadBtn.style.display='none';
+  html2canvas(frame, {useCORS:true, backgroundColor:null, scale:2}).then(canvas=>{
+    reuploadBtn.style.display = hasPhoto ? 'block':'none';
+    const link = document.createElement('a');
+    link.download = 'try-on-preview.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  });
+};
+</script>
+</body>
+</html>
